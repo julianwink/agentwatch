@@ -7,7 +7,7 @@ enum class St { Work, Done, Perm, Ask };  // Ask = AskUserQuestion pending
 struct Session {
   char name[25];
   char detail[41];
-  char title[41];  // terminal tab title (Claude Code ai-title / /rename)
+  char title[53];  // terminal tab title (Claude Code ai-title / /rename)
   St st;
   uint32_t t0;  // millis() - t*1000 at receipt
 };

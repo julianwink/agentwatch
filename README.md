@@ -92,7 +92,7 @@ Mac → device:
       {"n":"web","st":"work","t":180}],"off":1}
 ```
 
-- `n` repo name (≤ 24), `st` ∈ `work|done|perm|ask`, `ti` title (≤ 40, optional),
+- `n` repo name (≤ 24), `st` ∈ `work|done|perm|ask`, `ti` title (≤ 52, longer ends in `...`, optional),
   `d` detail (optional, not shown), `t` seconds in state
 - `off: 1` = Mac display asleep → backlight off
 - ASCII only, ≤ 1536 bytes per line, max 8 sessions

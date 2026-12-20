@@ -10,7 +10,7 @@ from typing import Callable
 MAX_SESSIONS = 8
 NAME_MAX = 24
 DETAIL_MAX = 40
-TITLE_MAX = 40
+TITLE_MAX = 52  # two display lines; longer titles end in "..."
 STALE_SECONDS = 12 * 3600
 MAX_BYTES = 1536  # device line buffer is 2048
 _RANK = {"perm": 0, "ask": 0, "done": 1, "work": 2}
@@ -113,7 +113,9 @@ def snapshot(sessions: list, now: float) -> dict:
         d = _clean(s.get("detail", ""), DETAIL_MAX)
         if d:
             e["d"] = d
-        ti = _clean(s.get("title", ""), TITLE_MAX).strip()
+        ti = _clean(s.get("title", ""), 10 ** 4).strip()
+        if len(ti) > TITLE_MAX:
+            ti = ti[:TITLE_MAX - 3].rstrip() + "..."
         if ti:
             e["ti"] = ti
         e["t"] = max(0, int(now - s.get("since", now)))

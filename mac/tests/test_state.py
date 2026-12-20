@@ -96,7 +96,9 @@ class StateTest(unittest.TestCase):
         data = bs.encode(bs.snapshot(ss, NOW))
         self.assertLessEqual(len(data), bs.MAX_BYTES)
         self.assertEqual(len(json.loads(data)["s"]), 8)
-        self.assertEqual(json.loads(data)["s"][0]["ti"], "t" * 40)
+        self.assertEqual(json.loads(data)["s"][0]["ti"], "t" * 49 + "...")
+        short = bs.snapshot([dict(sess(1), title="Downloads-Ordner pruefen fuer Monatsbericht")], NOW)
+        self.assertEqual(short["s"][0]["ti"], "Downloads-Ordner pruefen fuer Monatsbericht")
         self.assertTrue(data.endswith(b"\n"))
         self.assertNotIn(b" ", data)
 

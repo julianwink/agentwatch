@@ -43,10 +43,10 @@
   /* Idle */
   .idle { position: absolute; inset: 0; display: flex; }
   .count {
-    width: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center;
     border-right: 1px solid var(--faint);
   }
-  .count .n { font-size: 64px; font-weight: 700; line-height: 1; color: var(--ink); }
+  .count .n { font-size: 48px; font-weight: 700; line-height: 1; color: var(--ink); }
   .count .lbl { font-size: 10px; color: var(--dim); letter-spacing: .14em; margin-top: 6px; }
   .count .mini { display: flex; gap: 6px; margin-top: 10px; font-size: 10px; }
   .count .mini span { display: flex; align-items: center; gap: 3px; }
@@ -140,8 +140,8 @@
   .clip .cable { position: absolute; left: -16px; top: 32px; width: 16px; height: 36px; border: 4px solid #2a2b2f; border-right: none; border-bottom: none; border-radius: 10px 0 0 0; }
   .ctx-label { position: absolute; top: 30px; left: 360px; font-size: 11px; color: var(--dim); }
   .ctx-label::before { content: "← "; }
-  .view3d { position: relative; width: 760px; }
-  #c3d { display: block; width: 760px; height: 460px; border-radius: 10px; background: #15171b; cursor: grab; }
+  .view3d { position: relative; width: calc(100vw - 48px); max-width: 1800px; }
+  #c3d { display: block; width: 100%; height: min(78vh, 900px); min-height: 460px; border-radius: 10px; background: #f4f4f2; cursor: grab; }
   .cam-btns { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; }
   .cam-btns button { padding: 4px 9px; font-size: 12px; background: rgba(21,24,29,.85); }
   .hint { position: absolute; bottom: 8px; right: 12px; font-size: 11px; color: var(--dim); }
@@ -229,7 +229,7 @@
       </div>
       <div class="lip"></div>
     </div>
-    <div class="ctx-label">true to scale · sits centred on the lid edge, thin lip hooks over the menu bar, cable runs down the back</div>
+    <div class="ctx-label">true to scale · body sits behind the lid edge, thin lip hooks over the menu bar, USB-C points down behind the lid</div>
   </div>
 </div>
 
@@ -323,7 +323,7 @@ const SCENES = {
     s("my_project","work",3,"","Fix flaky login test"),
     s("my_project","done",9,"","Compare payment providers under 500 EUR"),
     s("my_project","work",1,"","Parse EXIF from photo uploads"),
-    s("api-service","work",27,"","Migration auf Postgres 17")
+    s("api-service","work",27,"","Migration to Postgres 17")
   ]),
   "Done < 2 min": () => set([
     s("my_project","done",1,"","Compare payment providers under 500 EUR"),
@@ -564,32 +564,40 @@ window.drawScreen = function (cv) {
   }
 
   // idle: count column + rows
-  g.fillStyle = C.faint; g.fillRect(92, 0, 1, 170);
+  const COL = 64;
+  g.fillStyle = C.faint; g.fillRect(COL, 0, 1, 170);
   g.textAlign = "center";
-  g.fillStyle = C.ink; g.font = `700 64px ${MONO}`; g.fillText(String(sessions.length), 46, 72);
-  g.fillStyle = C.dim; g.font = `10px ${MONO}`; g.fillText("A C T I V E", 46, 112);
+  g.fillStyle = C.ink; g.font = `700 48px ${MONO}`; g.fillText(String(sessions.length), COL / 2, 74);
+  g.fillStyle = C.dim; g.font = `10px ${MONO}`; g.fillText("ACTIVE", COL / 2, 108);
 
   const loop = sessions.length > 4;
   const total = sessions.length * ROW;
   const y0 = loop ? -tickerY : Math.max(0, (170 - total) / 2);
   const list = loop ? sessions.concat(sessions) : sessions;
-  g.save(); g.beginPath(); g.rect(93, 0, 227, 170); g.clip();
+  g.save(); g.beginPath(); g.rect(COL + 1, 0, 319 - COL, 170); g.clip();
   list.forEach((x, j) => {
     const y = y0 + j * ROW;
     if (y < -ROW || y > 170) return;
-    g.fillStyle = "#14171b"; g.fillRect(93, y + ROW - 1, 227, 1);
+    g.fillStyle = "#14171b"; g.fillRect(COL + 1, y + ROW - 1, 319 - COL, 1);
     g.globalAlpha = x.state === "work" ? 0.675 + 0.325 * Math.cos(now / 480) : 1;
-    g.fillStyle = C[x.state]; g.beginPath(); g.arc(107, y + ROW / 2, 4, 0, 7); g.fill();
+    g.fillStyle = C[x.state]; g.beginPath(); g.arc(COL + 15, y + ROW / 2, 4, 0, 7); g.fill();
     g.globalAlpha = 1;
     g.textAlign = "right"; g.fillStyle = C.dim; g.font = `10px ${MONO}`;
     const age = ago(x.since); g.fillText(age, 310, x.title ? y + 25 : y + ROW / 2);
     const ageW = g.measureText(age).width;
     g.textAlign = "left"; g.fillStyle = C.ink;
     if (x.title) {
-      g.font = `12px ${MONO}`; g.fillText(ellipsize(g, x.title, 310 - 119), 119, y + 11);
-      g.fillStyle = C.dim; g.font = `10px ${MONO}`; g.fillText(ellipsize(g, x.name, 310 - ageW - 8 - 119), 119, y + 25);
+      // title scrolls sideways when too long: hold 2 s, 20 px/s, hold 2 s (same as firmware marquee())
+      const TX = COL + 27, TW = 312 - TX;
+      g.font = `13px ${MONO}`;
+      const over = g.measureText(x.title).width - TW;
+      let off = 0;
+      if (over > 0) { const run = over * 50, t = now % (4000 + run); off = t < 2000 ? 0 : t < 2000 + run ? (t - 2000) / 50 : over; }
+      g.save(); g.beginPath(); g.rect(TX, y, TW, ROW); g.clip();
+      g.fillText(x.title, TX - Math.floor(off), y + 11); g.restore();
+      g.fillStyle = C.dim; g.font = `10px ${MONO}`; g.fillText(ellipsize(g, x.name, 310 - ageW - 8 - (COL + 27)), (COL + 27), y + 25);
     } else {
-      g.font = `13px ${MONO}`; g.fillText(ellipsize(g, x.name, 310 - ageW - 8 - 119), 119, y + ROW / 2);
+      g.font = `13px ${MONO}`; g.fillText(ellipsize(g, x.name, 310 - ageW - 8 - (COL + 27)), (COL + 27), y + ROW / 2);
     }
   });
   g.restore();
@@ -614,25 +622,32 @@ const OPEN = THREE.MathUtils.degToRad(18);        // lid leans back 18° from ve
 const canvas = document.getElementById("c3d");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(window.devicePixelRatio);
-renderer.setSize(760, 460, false);
+renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x15171b);
-const camera = new THREE.PerspectiveCamera(32, 760 / 460, 1, 5000);
+scene.background = new THREE.Color(0xf4f4f2);
+const camera = new THREE.PerspectiveCamera(32, canvas.clientWidth / canvas.clientHeight, 1, 5000);
+// 3D view uses the full window width: follow the canvas size
+new ResizeObserver(() => {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}).observe(canvas);
 
-scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1a1a, 1.1));
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 1.3));
 const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-300, 500, 450); scene.add(key);
 const rim = new THREE.DirectionalLight(0x99aaff, 0.9); rim.position.set(350, 250, -400); scene.add(rim);
 
 const alu  = new THREE.MeshStandardMaterial({ color: 0xa7aab0, metalness: 0.3, roughness: 0.45 });
 const black = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, metalness: 0.2, roughness: 0.25 });
-const plastic = new THREE.MeshStandardMaterial({ color: 0x1c1d21, metalness: 0.05, roughness: 0.7 });
+const plastic = new THREE.MeshStandardMaterial({ color: 0x2b2d31, metalness: 0.05, roughness: 0.7 });
 const rubber = new THREE.MeshStandardMaterial({ color: 0x2b2c30, metalness: 0, roughness: 0.9 });
 
 /* desk */
-const desk = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1000), new THREE.MeshStandardMaterial({ color: 0x3a3229, roughness: 0.85 }));
+const desk = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1000), new THREE.MeshStandardMaterial({ color: 0xe4ded4, roughness: 0.9 }));
 desk.rotation.x = -Math.PI / 2; desk.position.set(0, 0, 150); scene.add(desk);
 
 /* base */
@@ -686,56 +701,76 @@ const camDot = new THREE.Mesh(new THREE.CircleGeometry(1.2, 24), new THREE.MeshS
 camDot.position.set(0, DISPLAY_TOP - 3.6, LID_T / 2 + 0.1); lid.add(camDot);
 
 /* ---------- AgentWatch hook ---------- *
- * Housing 66 × 28 × 11 mm sits centred ON the lid edge (lid 5 mm thick) — centre of mass above/behind the
- * edge, the 18° lid tilt pulls it backwards against the back tab instead of tipping it forward.
- * Front: only a thin 1.5 mm lip, 10 mm down (4 mm bezel + 6 mm menu bar).
- * Back: 50 × 55 mm tab with rubber pad — keeps it from sliding off sideways or being pulled off by the cable. */
-const HW = 66, HH = 28, HD = 11, GAP = 0.8, WALL = 2.5, LIP = 10, LIP_T = 1.5;
+ * Mirrors case/gen_case.py. Super Mini soldered straight onto the display header, USB-C points DOWN
+ * at the header end. The 14.2 mm deep body is shifted BACK so the plug clears the lid's back face:
+ * cable runs straight down behind the lid, centre of mass sits behind the edge over the back tab.
+ * Display front ends 1.6 mm in front of the lid centre (just behind the lid's front face) — still fully
+ * visible above the edge. A thin shelf on the lid edge carries the 1.6 mm front lip (10 mm down). */
+const HW = 60, HH = 32.6, HD = 14.2, GAP = 1.0, LIP = 10, LIP_T = 1.6, TAB_T = 2.4, TAB_H = 30;
 const NOTCH_L = -15.5;
 const hx = NOTCH_L - 5 - HW / 2;                 // 5 mm left of the notch
-const hookTop = LID_H + 0.5 + HH;                 // top edge of the housing
+const hookTop = LID_H + HH;                       // top edge of the housing
+const frontZ = 1.6, backZ = frontZ - HD;          // body depth range (lid centre = 0)
+const F = LID_T / 2 + GAP;                        // lid face incl. felt
 const gadget = new THREE.Group(); lid.add(gadget);
 
 const housing = new THREE.Mesh(new RoundedBoxGeometry(HW, HH, HD, 4, 2.5), plastic);
-housing.position.set(hx, LID_H + 0.5 + HH / 2, 0); gadget.add(housing);
-const frontZ = HD / 2;                            // front face of the housing
+housing.position.set(hx, LID_H + HH / 2, (frontZ + backZ) / 2); gadget.add(housing);
 
-const lip = new THREE.Mesh(new RoundedBoxGeometry(HW - 8, LIP + 2, LIP_T, 2, 0.6), plastic);
-lip.position.set(hx, LID_H + 1.5 - (LIP + 2) / 2, LID_T / 2 + GAP + LIP_T / 2); gadget.add(lip);
-const pad2 = new THREE.Mesh(new THREE.BoxGeometry(HW - 16, 3, GAP), rubber);
+/* press-fit end cap on the open (header) end, viewer's left (agentwatch_cap.stl) */
+const cap = new THREE.Mesh(new RoundedBoxGeometry(1.6, HH, HD, 2, 0.6), plastic);
+cap.position.set(hx - HW / 2 - 0.8, LID_H + HH / 2, (frontZ + backZ) / 2); gadget.add(cap);
+
+const shelf = new THREE.Mesh(new THREE.BoxGeometry(HW, 1.6, F + LIP_T - frontZ + 1), plastic);
+shelf.position.set(hx, LID_H + 0.8, (frontZ - 1 + F + LIP_T) / 2); gadget.add(shelf);
+const lip = new THREE.Mesh(new RoundedBoxGeometry(HW, LIP + 1.6, LIP_T, 2, 0.6), plastic);
+lip.position.set(hx, LID_H + 1.6 - (LIP + 1.6) / 2, F + LIP_T / 2); gadget.add(lip);
+/* braces (same as gen_case.py gussets): full-width wedge up to the screen window's bottom edge,
+ * plus a tall triangle at each end. */
+function brace(top, depth, x1) {
+  const sh = new THREE.Shape();
+  sh.moveTo(frontZ - 0.5, LID_H + 1.1); sh.lineTo(F + LIP_T, LID_H + 1.1); sh.lineTo(frontZ - 0.5, top);
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }), plastic);
+  m.rotation.y = -Math.PI / 2; m.position.x = x1; gadget.add(m);
+}
+brace(LID_H + 3.8, HW, hx + HW / 2);
+brace(LID_H + 14, 2, hx + HW / 2);
+brace(LID_H + 14, 2, hx - HW / 2 + 2);
+const pad2 = new THREE.Mesh(new THREE.BoxGeometry(HW - 8, 3, GAP), rubber);
 pad2.position.set(hx, LID_H - LIP + 2, LID_T / 2 + GAP / 2); gadget.add(pad2);
 
-const BACK_W = 50, BACK_H = 55;
-const back = new THREE.Mesh(new RoundedBoxGeometry(BACK_W, BACK_H, WALL, 2, 1), plastic);
-back.position.set(hx, LID_H + 1.5 - BACK_H / 2, -LID_T / 2 - GAP - WALL / 2); gadget.add(back);
-const pad1 = new THREE.Mesh(new THREE.BoxGeometry(BACK_W - 10, 6, GAP), rubber);
-pad1.position.set(hx, LID_H + 1.5 - BACK_H + 5, -LID_T / 2 - GAP / 2); gadget.add(pad1);
+/* USB-C plug under the header end (viewer's left), behind the lid */
+const PLUG_W = 13, PLUG_D = 7, PLUG_L = 16;
+const px = hx - HW / 2 + 1.6 + 9.3, pz = -7.6;
+const plug = new THREE.Mesh(new RoundedBoxGeometry(PLUG_W - 2, PLUG_L, PLUG_D - 1, 2, 1),
+  new THREE.MeshStandardMaterial({ color: 0xd8d8d8, metalness: 0.1, roughness: 0.6 }));
+plug.position.set(px, LID_H - PLUG_L / 2, pz); gadget.add(plug);
+const curve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(px, LID_H - PLUG_L, pz),
+  new THREE.Vector3(px, LID_H - 40, pz - 0.5),
+  new THREE.Vector3(px - 4, 120, -LID_T / 2 - 6),
+  new THREE.Vector3(px - 20, 40, -LID_T / 2 - 10),
+  new THREE.Vector3(px - 45, 5, -LID_T / 2 - 14),
+]);
+const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, 1.9, 12, false), rubber);
+gadget.add(cable);
 
-/* screen: 1.9" active area 42.7 × 22.7 mm, sits on the notch side; USB-C on the far side */
+/* back tab stops short of the plug, cable runs down beside it */
+const tabX0 = px + PLUG_W / 2 + 1.5, tabX1 = hx + HW / 2;
+const back = new THREE.Mesh(new RoundedBoxGeometry(tabX1 - tabX0, TAB_H, TAB_T, 2, 1), plastic);
+back.position.set((tabX0 + tabX1) / 2, LID_H + 0.01 - TAB_H / 2, -F - TAB_T / 2); gadget.add(back);
+const pad1 = new THREE.Mesh(new THREE.BoxGeometry(tabX1 - tabX0 - 6, 6, GAP), rubber);
+pad1.position.set((tabX0 + tabX1) / 2, LID_H - TAB_H + 5, -LID_T / 2 - GAP / 2); gadget.add(pad1);
+
+/* screen: 1.9" active area 42.7 × 22.7 mm, notch side; header + USB on the viewer's left */
 const scv = document.createElement("canvas"); scv.width = 640; scv.height = 340;
 const stex = new THREE.CanvasTexture(scv); stex.colorSpace = THREE.SRGBColorSpace; stex.anisotropy = 8;
 const bezel = new THREE.Mesh(new THREE.PlaneGeometry(46, 25.5), black);
 const screen = new THREE.Mesh(new THREE.PlaneGeometry(42.7, 22.7), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }));
-const sx = hx + HW / 2 - 5 - 23;  // screen on the notch side
+const sx = hx + HW / 2 - 4 - 23;
 bezel.position.set(sx, hookTop - HH / 2, frontZ + 0.05);
 screen.position.set(sx, hookTop - HH / 2, frontZ + 0.1);
 gadget.add(bezel, screen);
-
-/* USB-C cable: out of the left side, straight down the back of the lid */
-const px = hx - HW / 2;
-const py = hookTop - HH / 2, pz = 0;
-const curve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(px, py, pz),
-  new THREE.Vector3(px - 7, py, pz - 1),
-  new THREE.Vector3(px - 10, LID_H + 3, -LID_T / 2 - 4),
-  new THREE.Vector3(px - 12, LID_H - 25, -LID_T / 2 - 6),
-  new THREE.Vector3(px - 25, 100, -LID_T / 2 - 9),
-  new THREE.Vector3(px - 60, 10, -LID_T / 2 - 14),
-]);
-const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, 1.7, 12, false), rubber);
-gadget.add(cable);
-const plug = new THREE.Mesh(new RoundedBoxGeometry(9, 4.5, 7, 2, 1), new THREE.MeshStandardMaterial({ color: 0x4a4b50, metalness: 0.4, roughness: 0.5 }));
-plug.position.set(px - 4.5, py, pz); gadget.add(plug);
 
 /* camera presets */
 const controls = new OrbitControls(camera, canvas);
