@@ -125,9 +125,9 @@ def snapshot(sessions: list, now: float) -> dict:
 
 def encode(snap: dict) -> bytes:
     """Compact JSON line; drops trailing sessions until it fits MAX_BYTES.
-    "off": 1 (Mac display asleep) is passed through."""
+    "off": 1 (Mac display asleep) and "lock": 1 (Mac locked) are passed through."""
     entries = list(snap.get("s", []))
-    extra = {"off": 1} if snap.get("off") else {}
+    extra = {k: 1 for k in ("off", "lock") if snap.get(k)}
     while True:
         data = json.dumps(dict({"s": entries}, **extra), separators=(",", ":")).encode("utf-8") + b"\n"
         if len(data) <= MAX_BYTES or not entries:

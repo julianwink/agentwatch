@@ -71,8 +71,30 @@ class DaemonTest(unittest.TestCase):
 
     def daemon(self, link, ports):
         self.asleep = False
+        self.locked = False
         return bd.Daemon(self.dir, link, self.clock, ports=ports,
-                         is_alive=lambda p: True, asleep=lambda: self.asleep)
+                         is_alive=lambda p: True, asleep=lambda: self.asleep,
+                         locked=lambda: self.locked)
+
+    def test_locked_hides_sessions_immediately(self):
+        self.write(1)
+        link = FakeLink(answering=["a"])
+        d = self.daemon(link, lambda: ["a"])
+        d.step()
+        self.assertEqual(len(json.loads(link.sent[-1])["s"]), 1)
+        n = len(link.sent)
+        self.locked = True
+        d.step()  # no heartbeat due yet: the change alone triggers a send
+        self.assertEqual(len(link.sent), n + 1)
+        self.assertEqual(json.loads(link.sent[-1]), {"s": [], "lock": 1})
+        self.asleep = True
+        d.step()
+        self.assertEqual(json.loads(link.sent[-1]), {"s": [], "off": 1, "lock": 1})
+        self.locked = self.asleep = False
+        d.step()
+        msg = json.loads(link.sent[-1])
+        self.assertNotIn("lock", msg)
+        self.assertEqual(len(msg["s"]), 1)
 
     def test_display_asleep_sends_off_immediately(self):
         self.write(1)
@@ -208,7 +230,8 @@ class DaemonTest(unittest.TestCase):
              "updated": NOW - 1, "pid": 4242}))
         link = FakeLink(answering=["a"])
         d = bd.Daemon(self.dir, link, self.clock, ports=lambda: ["a"],
-                      is_alive=lambda p: False, asleep=lambda: False)
+                      is_alive=lambda p: False, asleep=lambda: False,
+                      locked=lambda: False)
         d.step()
         self.assertFalse((self.dir / "9.json").exists())
         self.assertEqual(json.loads(link.sent[0]), {"s": []})

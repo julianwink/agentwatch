@@ -36,6 +36,40 @@ def display_asleep() -> bool:
         return False
 
 
+_cf = None
+
+
+def screen_locked() -> bool:
+    """Login session locked (lock screen showing), display possibly still on.
+    Best effort: any failure counts as unlocked."""
+    global _cf
+    try:
+        if _cf is None:
+            cf = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreFoundation"))
+            cg = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
+            cg.CGSessionCopyCurrentDictionary.restype = ctypes.c_void_p
+            cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+            cf.CFStringCreateWithCString.restype = ctypes.c_void_p
+            cf.CFDictionaryGetValue.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            cf.CFDictionaryGetValue.restype = ctypes.c_void_p
+            cf.CFBooleanGetValue.argtypes = [ctypes.c_void_p]
+            cf.CFBooleanGetValue.restype = ctypes.c_bool
+            cf.CFRelease.argtypes = [ctypes.c_void_p]
+            key = cf.CFStringCreateWithCString(None, b"CGSSessionScreenIsLocked", 0x08000100)  # UTF-8
+            _cf = (cf, cg, key)
+        cf, cg, key = _cf
+        d = cg.CGSessionCopyCurrentDictionary()
+        if not d:
+            return False
+        try:
+            v = cf.CFDictionaryGetValue(d, key)  # key is absent while unlocked
+            return bool(v and cf.CFBooleanGetValue(v))
+        finally:
+            cf.CFRelease(d)
+    except Exception:
+        return False
+
+
 def aw_home() -> Path:
     return Path(os.environ.get("AGENTWATCH_HOME") or os.path.expanduser("~/.agentwatch"))
 
@@ -52,14 +86,16 @@ def session_dir() -> Path:
 def _key(snap: dict) -> bytes:
     """Encoded snapshot without the volatile `t` fields."""
     return encode({"s": [{k: v for k, v in e.items() if k != "t"}
-                         for e in snap.get("s", [])], "off": snap.get("off")})
+                         for e in snap.get("s", [])], "off": snap.get("off"),
+                   "lock": snap.get("lock")})
 
 
 class Daemon:
     def __init__(self, dir: Path, link: Link, clock: Callable[[], float],
                  ports: Callable[[], list] = candidate_ports,
                  is_alive: Callable[[int], bool] = pid_alive,
-                 asleep: Callable[[], bool] = display_asleep) -> None:
+                 asleep: Callable[[], bool] = display_asleep,
+                 locked: Callable[[], bool] = screen_locked) -> None:
         self._dir = dir
         self._link = link
         self._clock = clock
@@ -67,6 +103,8 @@ class Daemon:
         self._is_alive = is_alive
         self._asleep = asleep
         self._was_asleep = False
+        self._locked = locked
+        self._was_locked = False
         self._last_try = None
         self._last_key = None
         self._last_send = 0.0
@@ -100,6 +138,12 @@ class Daemon:
             raise OSError(19, "port gone")
         sessions = prune(self._dir, load_sessions(self._dir), now, self._is_alive)
         snap = snapshot(sessions, now)
+        locked = self._locked()
+        if locked != self._was_locked:
+            log.info("mac %s", "locked" if locked else "unlocked")
+            self._was_locked = locked
+        if locked:
+            snap = {"s": [], "lock": 1}  # no session names or titles while locked
         asleep = self._asleep()
         if asleep != self._was_asleep:
             log.info("mac display %s", "asleep" if asleep else "awake")

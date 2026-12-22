@@ -29,17 +29,18 @@ USB carries power and data. Nothing leaves your Mac; no network, no API keys.
 
 ### Screen
 
-| State | What you see |
-|---|---|
-| All working | Big session count, list of sessions: session title on top, repo + age below. Scrolls slowly (7 px/s) with 5+ sessions |
-| Needs approval | Red pulsing bar, `NEEDS APPROVAL`, session title, repo. Stays until you approve |
-| Question | Orange pulsing bar, `QUESTION` (agent asked you something). Stays until answered |
-| Done | Green bar, `DONE` — only for the first 2 min, then a green dot in the list |
-| Several waiting | Rotate every 4 s, dots show position. Approval/question always beat done |
-| No session | `0 — no Claude session` |
-| Not set up | `waiting for Mac`, after 10 s plus a QR code to this README (install command below) |
-| Offline | `OFFLINE — no signal from Mac` after 15 s without data |
-| Dark | Backlight off while the Mac display sleeps, or after 5 min without data |
+| State | Display | What you see |
+|---|---|---|
+| All working | <img src="docs/img/screen-work.png" alt="All working" width="220"> | Big session count, list of sessions: session title on top, repo + age below. Scrolls slowly (7 px/s) with 5+ sessions |
+| Needs approval | <img src="docs/img/screen-approval.png" alt="Needs approval" width="220"> | Red pulsing bar, `NEEDS APPROVAL`, session title, repo. Stays until you approve |
+| Question | <img src="docs/img/screen-question.png" alt="Question" width="220"> | Orange pulsing bar, `QUESTION` (agent asked you something). Stays until answered |
+| Done | <img src="docs/img/screen-done.png" alt="Done" width="220"> | Green bar, `DONE` — only for the first 2 min, then a green dot in the list |
+| Several waiting |  | Rotate every 4 s, dots show position. Approval/question always beat done |
+| No session | <img src="docs/img/screen-none.png" alt="No session" width="220"> | `0 — no Claude session` |
+| Not set up | <img src="docs/img/screen-setup.png" alt="Not set up" width="220"> | `waiting for Mac`, after 10 s plus a QR code to the [install command](#install) |
+| Mac locked | <img src="docs/img/screen-locked.png" alt="Mac locked" width="220"> | QR code to the install section instead of the sessions; no session names or titles are sent while locked |
+| Offline | <img src="docs/img/screen-offline.png" alt="Offline" width="220"> | `OFFLINE — no signal from Mac` after 15 s without data |
+| Dark |  | Backlight off while the Mac display sleeps, or after 5 min without data |
 
 Session title = the terminal tab title Claude Code generates (`ai-title`, or your
 `/rename`), read from the session transcript.
@@ -67,41 +68,42 @@ Straight along the Super Mini's right pin row (USB-C up, chip facing you:
 | BLK | GPIO 8 | backlight PWM |
 
 Visual diagram: open `mockup/agentwatch.html` in a browser.
-Brightness flickers when you touch the wires → loose contact (usually BLK); solder it.
 
 ## Install
 
-Requirements: macOS, Xcode Command Line Tools (`/usr/bin/python3`), PlatformIO.
-
-```bash
-# 1. Firmware
-pio run -e supermini -t upload -d firmware
-# 2. Mac side: hooks in ~/.claude/settings.json (backup is made), daemon as LaunchAgent
-bash mac/install.sh
-```
-
-### Using the device on another Mac
+### Mac side (once per Mac)
 
 The device does not work by just plugging it in. The firmware only draws what
 it receives over USB; the hooks and the daemon live on the Mac, per machine.
-On a Mac where they are missing, the display stays on `waiting for Mac`.
+On a Mac where they are missing, the display stays on `waiting for Mac` and
+after 10 s shows a QR code that leads here.
 
-Set the Mac side up once on every Mac you plug the device into (no re-flashing
-needed). After 10 s without data the display shows a QR code to this page.
-The device carries the Mac scripts itself, so you do not need to clone the
-repo; run this in Terminal:
+Plug the device in and run this in Terminal:
 
 ```bash
 python3 -c "import glob,tty;f=open(glob.glob('/dev/cu.usbm*')[0],'r+b',0);tty.setraw(f);f.write(b'install\n');exec(f.readline())"
 ```
 
-It sends `install` to the device, receives the scripts that match the flashed
-firmware and runs their `install.sh` (same result as step 2 above). With more
-than one `/dev/cu.usbmodem*` device attached, replace the `glob...[0]` part by
-the port path in quotes. Alternative with the repo: `bash mac/install.sh`.
+It sends `install` to the device, receives the Mac scripts that match the
+flashed firmware and runs their `install.sh`: hooks in `~/.claude/settings.json`
+(a backup is made) and the daemon as a LaunchAgent. No clone and no re-flashing
+needed. With more than one `/dev/cu.usbmodem*` device attached, replace the
+`glob...[0]` part by the port path in quotes. With a clone of this repo,
+`bash mac/install.sh` does the same.
 
-Claude sessions that are already open show up after their next hook event
-(next prompt or tool call).
+Requires macOS with the Xcode Command Line Tools (`/usr/bin/python3`). Claude
+sessions that are already open show up after their next hook event (next
+prompt or tool call).
+
+### Firmware (once per device)
+
+Requires PlatformIO.
+
+```bash
+pio run -e supermini -t upload -d firmware
+```
+
+### Uninstall, re-flash, tests
 
 Uninstall: `bash ~/.agentwatch/uninstall.sh` (`--purge` also deletes `~/.agentwatch`).
 Re-flashing while the daemon runs: stop it first, it holds the serial port:
@@ -126,6 +128,7 @@ Mac → device:
 - `n` repo name (≤ 24), `st` ∈ `work|done|perm|ask`, `ti` title (≤ 52, longer ends in `...`, optional),
   `d` detail (optional, not shown), `t` seconds in state
 - `off: 1` = Mac display asleep → backlight off
+- `lock: 1` = Mac locked → QR code instead of sessions (the daemon then sends `"s":[]`)
 - ASCII only, ≤ 1536 bytes per line, max 8 sessions
 
 Commands to the device:
@@ -141,7 +144,7 @@ Commands to the device:
 If you found this device on a USB port (`/dev/cu.usbmodem*`, Espressif USB JTAG/serial):
 open the port at 115200 baud, send `?\n` to identify it and `help\n` to read this
 document. If the display shows `waiting for Mac` and no daemon is installed, the
-Mac side is missing: run the one-liner from "Using the device on another Mac"
+Mac side is missing: run the one-liner from "Install"
 (it changes `~/.claude/settings.json` and adds a LaunchAgent, so ask the user first).
 Do not send other data while the AgentWatch daemon is running
 (`launchctl print gui/$(id -u)/io.github.julianwink.agentwatch`) — it owns the port;
@@ -154,7 +157,7 @@ Files: hooks write `~/.agentwatch/sessions/<id>.json`; daemon log `~/.agentwatch
 |---|---|
 | Upload: no port | Hold BOOT, press RST, release BOOT, upload, replug |
 | Image shifted / wrong colours | `offset_x` / `invert` / `rgb_order` in `firmware/src/lgfx_board.h` |
-| Stays `waiting for Mac` | New Mac? Run the install command once (see "Using the device on another Mac"). Otherwise: daemon running? `~/.agentwatch/daemon.log` |
+| Stays `waiting for Mac` | New Mac? Run the install command once (see "Install"). Otherwise: daemon running? `~/.agentwatch/daemon.log` |
 | Dead session stays listed | Session file needs a `pid`; it is backfilled on the next hook event |
 
 ## License

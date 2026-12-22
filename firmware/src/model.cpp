@@ -37,6 +37,7 @@ bool Model::parse(const char* line, uint32_t nowMs) {
   for (uint8_t i = 0; i < cnt; i++) s[i] = tmp[i];
   n = cnt;
   macScreenOff = doc["off"] | 0;
+  macLocked = doc["lock"] | 0;
   lastRx = nowMs;
   everRx = true;
   return true;

@@ -41,7 +41,7 @@ static void handleLine(const char* line) {
     Serial.println("--- end ---");
     return;
   }
-  if (!strcmp(line, "install")) {  // Mac scripts + bootstrap, see README "Using the device on another Mac"
+  if (!strcmp(line, "install")) {  // Mac scripts + bootstrap, see README "Install"
     sendBlob(kInstall, kInstallLen);
     return;
   }

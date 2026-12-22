@@ -106,6 +106,11 @@ class StateTest(unittest.TestCase):
         self.assertEqual(json.loads(bs.encode({"s": [], "off": 1})), {"s": [], "off": 1})
         self.assertEqual(json.loads(bs.encode({"s": [], "off": None})), {"s": []})
 
+    def test_encode_passes_lock_flag(self):
+        self.assertEqual(json.loads(bs.encode({"s": [], "lock": 1})), {"s": [], "lock": 1})
+        self.assertEqual(json.loads(bs.encode({"s": [], "lock": 1, "off": 1})),
+                         {"s": [], "off": 1, "lock": 1})
+
     def test_encode_worst_case_never_raises(self):
         nasty = '"\\\u00e4\u00f6\u00fc' * 20
         ss = [dict(sess(i, name=nasty, detail=nasty, state="perm"), title=nasty) for i in range(8)]

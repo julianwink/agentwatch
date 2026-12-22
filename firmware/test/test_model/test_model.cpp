@@ -77,6 +77,16 @@ void test_dark_after_5_min_silence() {
   TEST_ASSERT_FALSE(m.dark(801000));
 }
 
+void test_lock_flag() {
+  Model m;
+  TEST_ASSERT_FALSE(m.macLocked);
+  TEST_ASSERT_TRUE(m.parse("{\"s\":[],\"lock\":1}", 1000));
+  TEST_ASSERT_TRUE(m.macLocked);
+  TEST_ASSERT_FALSE(m.dark(1000));  // locked alone keeps the backlight on
+  TEST_ASSERT_TRUE(m.parse("{\"s\":[]}", 2000));
+  TEST_ASSERT_FALSE(m.macLocked);
+}
+
 void test_not_offline_before_first_rx() {
   Model m;
   TEST_ASSERT_FALSE(m.offline(999999));
@@ -106,6 +116,7 @@ int main() {
   RUN_TEST(test_parse_truncates_long_name);
   RUN_TEST(test_waiting_order_perm_first);
   RUN_TEST(test_offline_after_15s);
+  RUN_TEST(test_lock_flag);
   RUN_TEST(test_not_offline_before_first_rx);
   RUN_TEST(test_dark_after_5_min_silence);
   RUN_TEST(test_format_age);

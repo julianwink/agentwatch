@@ -9,7 +9,7 @@ namespace {
 constexpr int W = 320, H = 170, ROW = 34;
 constexpr int COL = 64;  // width of the session-count column in the list view
 constexpr float kPi = 3.14159265f;
-constexpr char kRepoUrl[] = "https://github.com/julianwink/agentwatch";
+constexpr char kRepoUrl[] = "https://github.com/julianwink/agentwatch#install";  // <= 53 chars: QR version 3
 
 constexpr uint32_t BG = 0x0b0d10, INK = 0xe8e6e1, DIM = 0x6b7079, FAINT = 0x2a2e35;
 constexpr uint32_t WORK = 0x8a919c, DONE = 0x3ddc84, PERM = 0xff4d4d, ASK = 0xd97757;
@@ -103,13 +103,14 @@ void center(LGFX_Sprite& g, const char* big, float bigPx, const char* small) {
   text(g, small, 160, 76 + (int)(bigPx / 2) + 10, middle_center, DIM, 10);
 }
 
-// No data since boot: this Mac has no daemon. QR code to the repo (install command in the README).
-void drawSetup(LGFX_Sprite& g) {
+// QR code to the repo with a caption on the left. Used when there is nothing to show
+// (no daemon on this Mac) or nothing that should be shown (Mac locked).
+void drawQr(LGFX_Sprite& g, const char* sub, const char* l1, const char* l2, const char* l3) {
   text(g, "AGENTWATCH", 80, 40, middle_center, BIG, 20, true);
-  text(g, "waiting for Mac", 80, 62, middle_center, DIM, 10);
-  text(g, "Not set up on this Mac?", 80, 108, middle_center, INK, 10);
-  text(g, "Scan for the install", 80, 124, middle_center, DIM, 10);
-  text(g, "command.", 80, 138, middle_center, DIM, 10);
+  text(g, sub, 80, 62, middle_center, DIM, 10);
+  text(g, l1, 80, 108, middle_center, INK, 10);
+  text(g, l2, 80, 124, middle_center, DIM, 10);
+  text(g, l3, 80, 138, middle_center, DIM, 10);
   g.qrcode(kRepoUrl, 160, 10, 150, 3, true);  // 29 modules x 4 px, white 4-module margin
 }
 
@@ -231,9 +232,10 @@ void renderFrame(LGFX_Sprite& spr, const Model& m, uint32_t nowMs) {
   if (!m.everRx) {
     // An installed Mac sends within seconds; still silent after 10 s = not set up here.
     if (nowMs < 10000u) return center(spr, "AGENTWATCH", 20, "waiting for Mac");
-    return drawSetup(spr);
+    return drawQr(spr, "waiting for Mac", "Not set up on this Mac?", "Scan for the install", "command.");
   }
   if (m.offline(nowMs)) return center(spr, "OFFLINE", 20, "no signal from Mac");
+  if (m.macLocked) return drawQr(spr, "Mac locked", "Sessions hidden", "until you unlock", "the Mac.");
   if (m.n == 0) return center(spr, "0", 40, "no Claude session");
   uint8_t w[8];
   uint8_t k = m.waiting(w, nowMs);

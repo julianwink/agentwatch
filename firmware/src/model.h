@@ -18,6 +18,7 @@ struct Model {
   uint32_t lastRx = 0;
   bool everRx = false;
   bool macScreenOff = false;  // "off":1 from the daemon: Mac display asleep
+  bool macLocked = false;     // "lock":1 from the daemon: Mac locked, sessions hidden
 
   bool parse(const char* line, uint32_t nowMs);
   bool offline(uint32_t nowMs) const;
