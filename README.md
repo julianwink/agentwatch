@@ -4,6 +4,13 @@ A tiny USB display that sits on your MacBook lid and shows what your AI coding
 CLI sessions are doing: which ones are working, which one needs your approval or
 has a question for you, and which ones are done and waiting for your next prompt.
 
+<p>
+  <img src="docs/img/case-assembled.png" alt="AgentWatch case clipped onto a MacBook lid" height="300">
+  <img src="docs/img/case-exploded.png" alt="Exploded view: display, ESP32-S3 Super Mini, case, sliding cover" height="300">
+</p>
+
+Rotatable 3D model: open [`case/agentwatch_case.stl`](case/agentwatch_case.stl) on GitHub.
+
 Supported today: **Claude Code** (via its hooks). Gemini CLI and OpenAI Codex CLI
 adapters are planned — the device and daemon are agent-agnostic.
 

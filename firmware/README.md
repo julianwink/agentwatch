@@ -1,7 +1,9 @@
 # AgentWatch firmware (ESP32-S3 Super Mini + 1.9" ST7789 SPI)
 
-Build: `pio run -e supermini -d agentwatch/firmware`
-Native model tests: `pio test -e native -d agentwatch/firmware`
+Run from the repo root.
+
+Build: `pio run -e supermini -d firmware`
+Native model tests: `pio test -e native -d firmware`
 
 ## Wiring (8 wires, 1:1 along the Super Mini's right pin row)
 
@@ -25,13 +27,13 @@ Same order on both sides — the wires run straight, no crossings. Keep them sho
 0. If the daemon runs on this Mac, stop it first (it holds the port):
    `launchctl bootout gui/$(id -u)/io.github.julianwink.agentwatch`; afterwards start it again:
    `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.julianwink.agentwatch.plist`.
-1. Flash: `pio run -e supermini -t upload -d agentwatch/firmware`
+1. Flash: `pio run -e supermini -t upload -d firmware`
    No port? Hold BOOT, press RST, release BOOT, upload, then replug USB.
-   Tip: flash the bare Super Mini on Monday already (boot view needs the display, but the handshake in step 3 works without it).
-2. Boot view: `AGENTWATCH` / `waiting for Mac`, landscape, USB on the left.
+   The bare Super Mini can be flashed before the display is wired: the handshake in step 3 works without it.
+2. Boot view: `AGENTWATCH` / `waiting for Mac`, landscape, USB on the left. After 10 s without data: QR code to the repo on the right.
    If upside down, change `setRotation(1)` to `3` in `src/main.cpp`. Colours wrong: flip `rgb_order` / `invert` in `src/lgfx_board.h`. Image shifted / garbage stripe at an edge: adjust `offset_x` (35) / `offset_y` (0) there.
 3. Handshake: terminal A `cat /dev/cu.usbmodem*`, terminal B `printf '?\n' > /dev/cu.usbmodem*`
-   -> `{"hello":"agentwatch","v":1}`. The board must not reset when opening the port.
+   -> `{"hello":"agentwatch","v":2,"docs":"https://github.com/julianwink/agentwatch"}`. The board must not reset when opening the port.
 4. Views: send lines by hand (`printf '<line>\n' > /dev/cu.usbmodem*`) and compare with `mockup/agentwatch.html`.
    Send a line at least every 15 s or the screen goes OFFLINE.
    - Idle 2: `{"s":[{"n":"billing","st":"work","t":30},{"n":"my_project","st":"work","t":600}]}`
@@ -46,4 +48,4 @@ Same order on both sides — the wires run straight, no crossings. Keep them sho
      (First waiting session rotates in the alert view; a corrupted line would show stale data.)
    - Empty: `{"s":[]}`
    - Then stop sending: OFFLINE / `no signal from Mac` after 15 s.
-5. Check: layout, colours, text positions, work dots breathing (3 s), perm bar pulsing (1.6 s), ticker 15 px/s seamless wrap.
+5. Check: layout, colours, text positions, work dots breathing (3 s), perm bar pulsing (1.6 s), ticker 7 px/s seamless wrap.
