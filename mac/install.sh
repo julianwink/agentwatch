@@ -17,7 +17,7 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 
 # 2. Copy files, so hooks never point at a missing script.
 mkdir -p "$DEST/sessions" "$HOME/Library/LaunchAgents"
-cp "$SRC"/aw_*.py "$DEST/"
+cp "$SRC"/aw_*.py "$SRC/uninstall.sh" "$DEST/"  # uninstall.sh: usable without the repo
 
 # 3. Merge hooks.
 /usr/bin/python3 "$SRC/aw_settings.py" add "$SETTINGS" "$DEST/aw_hook.py"

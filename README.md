@@ -30,6 +30,7 @@ USB carries power and data. Nothing leaves your Mac; no network, no API keys.
 | Done | Green bar, `DONE` — only for the first 2 min, then a green dot in the list |
 | Several waiting | Rotate every 4 s, dots show position. Approval/question always beat done |
 | No session | `0 — no Claude session` |
+| Not set up | `waiting for Mac`, after 10 s plus a QR code to this README (install command below) |
 | Offline | `OFFLINE — no signal from Mac` after 15 s without data |
 | Dark | Backlight off while the Mac display sleeps, or after 5 min without data |
 
@@ -72,7 +73,30 @@ pio run -e supermini -t upload -d firmware
 bash mac/install.sh
 ```
 
-Uninstall: `bash mac/uninstall.sh` (`--purge` also deletes `~/.agentwatch`).
+### Using the device on another Mac
+
+The device does not work by just plugging it in. The firmware only draws what
+it receives over USB; the hooks and the daemon live on the Mac, per machine.
+On a Mac where they are missing, the display stays on `waiting for Mac`.
+
+Set the Mac side up once on every Mac you plug the device into (no re-flashing
+needed). After 10 s without data the display shows a QR code to this page.
+The device carries the Mac scripts itself, so you do not need to clone the
+repo; run this in Terminal:
+
+```bash
+python3 -c "import glob,tty;f=open(glob.glob('/dev/cu.usbm*')[0],'r+b',0);tty.setraw(f);f.write(b'install\n');exec(f.readline())"
+```
+
+It sends `install` to the device, receives the scripts that match the flashed
+firmware and runs their `install.sh` (same result as step 2 above). With more
+than one `/dev/cu.usbmodem*` device attached, replace the `glob...[0]` part by
+the port path in quotes. Alternative with the repo: `bash mac/install.sh`.
+
+Claude sessions that are already open show up after their next hook event
+(next prompt or tool call).
+
+Uninstall: `bash ~/.agentwatch/uninstall.sh` (`--purge` also deletes `~/.agentwatch`).
 Re-flashing while the daemon runs: stop it first, it holds the serial port:
 
 ```bash
@@ -103,12 +127,16 @@ Commands to the device:
 |---|---|
 | `?` | `{"hello":"agentwatch","v":2,"docs":"https://github.com/julianwink/agentwatch"}` |
 | `help` | this README as plain text, ends with a line `--- end ---` |
+| `install` | the Mac side: line 1 is a Python statement (`mac/bootstrap.py`, expects the open port as `f`), then a tar.gz of `mac/aw_*.py`, `install.sh`, `uninstall.sh` and the plist as base64 lines, then a line `--- end ---` |
 
 ## For AI assistants
 
 If you found this device on a USB port (`/dev/cu.usbmodem*`, Espressif USB JTAG/serial):
 open the port at 115200 baud, send `?\n` to identify it and `help\n` to read this
-document. Do not send other data while the AgentWatch daemon is running
+document. If the display shows `waiting for Mac` and no daemon is installed, the
+Mac side is missing: run the one-liner from "Using the device on another Mac"
+(it changes `~/.claude/settings.json` and adds a LaunchAgent, so ask the user first).
+Do not send other data while the AgentWatch daemon is running
 (`launchctl print gui/$(id -u)/io.github.julianwink.agentwatch`) — it owns the port;
 stop it first. Opening the port may reset the board (normal).
 Files: hooks write `~/.agentwatch/sessions/<id>.json`; daemon log `~/.agentwatch/daemon.log`.
@@ -119,7 +147,7 @@ Files: hooks write `~/.agentwatch/sessions/<id>.json`; daemon log `~/.agentwatch
 |---|---|
 | Upload: no port | Hold BOOT, press RST, release BOOT, upload, replug |
 | Image shifted / wrong colours | `offset_x` / `invert` / `rgb_order` in `firmware/src/lgfx_board.h` |
-| Stays `waiting for Mac` | Daemon running? `~/.agentwatch/daemon.log` |
+| Stays `waiting for Mac` | New Mac? Run the install command once (see "Using the device on another Mac"). Otherwise: daemon running? `~/.agentwatch/daemon.log` |
 | Dead session stays listed | Session file needs a `pid`; it is backfilled on the next hook event |
 
 ## License
