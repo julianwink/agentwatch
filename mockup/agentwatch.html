@@ -107,6 +107,16 @@
   .center .big { font-size: 20px; color: #4a4f57; letter-spacing: .1em; }
   .center .small { font-size: 10px; }
 
+  /* QR screens (not set up / Mac locked): caption left, code right */
+  .qr span { position: absolute; left: 0; width: 160px; text-align: center; font-size: 10px; line-height: 14px; color: var(--dim); }
+  .qr .big { font-size: 20px; font-weight: 700; color: #4a4f57; }
+  .qr .ink { color: var(--ink); }
+  .qr img { position: absolute; left: 160px; top: 10px; width: 150px; height: 150px; image-rendering: pixelated; }
+  /* ?shot=<scene>: only the bare screen */
+  body.shot { padding: 0; overflow: hidden; background: var(--bg); }
+  body.shot > :not(#shot) { display: none; }
+  #shot { position: fixed; left: 0; top: 0; width: 320px; height: 170px; }
+
   /* ---------- Steuerung ---------- */
   .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 760px; }
   button {
@@ -314,15 +324,16 @@
 const DONE_ALERT_MS = 2 * 60000;  // done is shown large only this long
 let sessions = [];
 let offline = false;
+let qr = null;  // QR screen instead of sessions: [sub line, line 1, line 2, line 3]
 let alertIdx = 0;
 let tickerY = 0;
 const ROW = 34;
 
 const SCENES = {
   "Idle (4 active)": () => set([
-    s("my_project","work",3,"","Fix flaky login test"),
-    s("my_project","done",9,"","Compare payment providers under 500 EUR"),
-    s("my_project","work",1,"","Parse EXIF from photo uploads"),
+    s("web","work",3,"","Fix flaky login test"),
+    s("billing","work",9,"","Invoice export"),
+    s("my_project","work",1,"","Parse EXIF from uploads"),
     s("api-service","work",27,"","Migration to Postgres 17")
   ]),
   "Done < 2 min": () => set([
@@ -342,7 +353,7 @@ const SCENES = {
   ]),
   "Idle (2 active)": () => set([ s("my_project","work",3), s("api-service","work",8) ]),
   "Needs approval": () => set([
-    s("my_project","work",3), s("api-service","perm",12,"Bash: npm run migrate"), s("infra-terraform","work",1), s("frontend-shop","work",27)
+    s("my_project","work",3), s("api-service","perm",12,"Bash: npm run migrate","Migration to Postgres 17"), s("infra-terraform","work",1), s("frontend-shop","work",27)
   ]),
   "Done": () => set([
     s("my_project","done",3), s("api-service","work",12), s("infra-terraform","work",1)
@@ -352,8 +363,27 @@ const SCENES = {
     s("infra-terraform","perm",1,"Edit: main.tf"), s("frontend-shop","work",27)
   ]),
   "No session": () => set([]),
-  "Offline": () => { sessions = []; offline = true; render(); },
+  "Offline": () => { sessions = []; offline = true; qr = null; render(); },
+  // nothing received for 10 s after boot: no daemon on this Mac
+  "Not set up": () => { set([]); qr = ["waiting for Mac", "Not set up on this Mac?", "Scan for the install", "command."]; render(); },
+  "Mac locked": () => { set([]); qr = ["Mac locked", "Sessions hidden", "until you unlock", "the Mac."]; render(); },
 };
+
+// QR code for https://github.com/julianwink/agentwatch#install (version 3, EC level L): 29 rows, bit 28 = left module
+const QR = [0x1fc51f7f,0x10543441,0x1741515d,0x175dfa5d,0x1748575d,0x105b6541,0x1fd5557f,0x000e3100,0x1f7bf9aa,0x1cb51f71,
+  0x10e5a810,0x1c90560a,0x164fca0c,0x1ba293f1,0x1661399c,0x083833f2,0x1afbaaac,0x18061ef5,0x137cb574,0x13a951c2,
+  0x14ddebf7,0x001e9d1f,0x1fd13b5c,0x10446712,0x1758e9f6,0x17569f0d,0x175cfffe,0x105b11aa,0x1fdcce74];
+// white 150 px square at x,y with 29 × 4 px modules centred in it (same as the firmware)
+function drawQrCode(g, x, y) {
+  g.fillStyle = "#fff"; g.fillRect(x, y, 150, 150);
+  g.fillStyle = "#000";
+  QR.forEach((row, r) => { for (let c = 0; c < 29; c++) if (row >> (28 - c) & 1) g.fillRect(x + 17 + c * 4, y + 17 + r * 4, 4, 4); });
+}
+const QR_IMG = (() => {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 150;
+  drawQrCode(cv.getContext("2d"), 0, 0);
+  return cv.toDataURL();
+})();
 
 function s(name, state, min, detail, title) {
   return { name, state, since: Date.now() - min*60000, detail: detail || "", title: title || "" };
@@ -364,7 +394,7 @@ function waitingList() {
   if (urgent.length) return urgent;
   return sessions.filter(x => x.state === "done" && Date.now() - x.since < DONE_ALERT_MS);
 }
-function set(list) { sessions = list; offline = false; alertIdx = 0; render(); }
+function set(list) { sessions = list; offline = false; qr = null; alertIdx = 0; render(); }
 
 /* ---------- Simulation ---------- */
 const NAMES = ["my_project","api-service","infra-terraform","frontend-shop","data-pipeline","docs-site"];
@@ -411,6 +441,15 @@ function ago(ts) {
 }
 
 function screenHTML() {
+  if (qr) return `
+    <div class="qr">
+      <span class="big" style="top:33px">AGENTWATCH</span>
+      <span style="top:55px">${qr[0]}</span>
+      <span class="ink" style="top:101px">${qr[1]}</span>
+      <span style="top:117px">${qr[2]}</span>
+      <span style="top:131px">${qr[3]}</span>
+      <img src="${QR_IMG}" alt="QR code to the install section">
+    </div>`;
   if (offline) return `
     <div class="center" style="display:flex">
       <div class="big">OFFLINE</div>
@@ -495,10 +534,15 @@ function mkButtons(id, map, onClick) {
   });
 }
 mkButtons("scenes", SCENES);
-mkButtons("events", EVENTS, () => document.querySelectorAll("#scenes button").forEach(x => x.classList.remove("on")));
+mkButtons("events", EVENTS, () => { qr = null; document.querySelectorAll("#scenes button").forEach(x => x.classList.remove("on")); });
 
-SCENES["Idle (4 active)"]();
-document.querySelector("#scenes button").classList.add("on");
+// ?shot=<scene> (scene name in lower case with dashes, e.g. ?shot=needs-approval) starts with that scene
+// and shows only the bare 320×170 screen, for reproducible screenshots
+const slug = k => k.toLowerCase().replace("<", "under").replace(">", "over").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const SHOT = Object.keys(SCENES).find(k => slug(k) === new URLSearchParams(location.search).get("shot"));
+const START = SHOT || "Idle (4 active)";
+SCENES[START]();
+[...document.querySelectorAll("#scenes button")].find(b => b.textContent === START).classList.add("on");
 requestAnimationFrame(tick);
 
 /* ---------- Canvas renderer for the 3D model (mirrors the DOM screen) ---------- */
@@ -512,7 +556,7 @@ function ellipsize(g, text, max) {
 window.drawScreen = function (cv) {
   const g = cv.getContext("2d");
   const k = cv.width / 320;
-  const now = performance.now();
+  const now = SHOT ? 0 : performance.now();  // screenshots: animations at their start (full brightness)
   g.setTransform(k, 0, 0, k, 0, 0);
   g.fillStyle = C.bg; g.fillRect(0, 0, 320, 170);
   g.textBaseline = "middle";
@@ -522,6 +566,14 @@ window.drawScreen = function (cv) {
     g.fillStyle = "#4a4f57"; g.font = `600 ${bigSize}px ${MONO}`; g.fillText(big, 160, 76);
     g.fillStyle = C.dim; g.font = `10px ${MONO}`; g.fillText(small, 160, 76 + bigSize / 2 + 10);
   };
+  if (qr) {
+    g.textAlign = "center";
+    g.fillStyle = "#4a4f57"; g.font = `700 20px ${MONO}`; g.fillText("AGENTWATCH", 80, 40);
+    g.font = `10px ${MONO}`;
+    [[qr[0], 62, C.dim], [qr[1], 108, C.ink], [qr[2], 124, C.dim], [qr[3], 138, C.dim]]
+      .forEach(([txt, y, col]) => { g.fillStyle = col; g.fillText(txt, 80, y); });
+    return drawQrCode(g, 160, 10);
+  }
   if (offline) return center("OFFLINE", 20, "no signal from Mac");
   if (!sessions.length) return center("0", 40, "no Claude session");
 
@@ -602,6 +654,13 @@ window.drawScreen = function (cv) {
   });
   g.restore();
 };
+
+if (SHOT) {
+  const cv = document.createElement("canvas");
+  cv.id = "shot"; cv.width = 640; cv.height = 340;
+  document.body.classList.add("shot"); document.body.appendChild(cv);
+  (function loop() { window.drawScreen(cv); requestAnimationFrame(loop); })();
+}
 </script>
 
 <script type="importmap">

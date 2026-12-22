@@ -96,15 +96,15 @@ const G = window.AW_GEOM || { L:60, H:32.6, ux:50.5, glass:0.4, usb_y:-7.6, lid:
 // ex = explode offset in mounted mm; label only on the first part of a group
 const PARTS = [
   { f:'case',           c:0x2b2d31, ex:[0, 0, 0],       edge:0x8a8f98, label:'Case (agentwatch_case.stl)' },
-  { f:'cover',          c:0x2b2d31, ex:[45, 0, 4],      edge:0x8a8f98, label:'Sliding cover (agentwatch_cover.stl)' },
-  { f:'display_glass',  c:0x0d0f12, ex:[0, 0, 42],      comp:true, label:'1.9" ST7789 display', rough:.2 },
-  { f:'display_pcb',    c:0x1d5fb0, ex:[0, 0, 42],      comp:true },
-  { f:'display_header', c:0xd4af37, ex:[0, 0, 42],      comp:true, label:'8-pin header' },
-  { f:'kapton',         c:0xe09a2a, ex:[0, -10, 48],     comp:true, label:'Kapton tape', o:.8 },
-  { f:'supermini_pcb',  c:0x23262b, ex:[0, -22, 54],    comp:true, label:'ESP32-S3 Super Mini' },
-  { f:'supermini_usbc', c:0xb8bcc2, ex:[0, -22, 54],    comp:true, label:'USB-C (down)', metal:true },
+  { f:'cover',          c:0x2b2d31, ex:[72, 0, 0],      edge:0x8a8f98, label:'Sliding cover (agentwatch_cover.stl)' },
+  { f:'display_glass',  c:0x0d0f12, ex:[0, 0, 48],      comp:true, label:'1.9" ST7789 display', rough:.2 },
+  { f:'display_pcb',    c:0x1d5fb0, ex:[0, 0, 48],      comp:true },
+  { f:'display_header', c:0xd4af37, ex:[0, -9, 52],     comp:true, label:'8-pin header' },
+  { f:'kapton',         c:0xe09a2a, ex:[0, -18, 58],     comp:true, label:'Kapton tape', o:.8 },
+  { f:'supermini_pcb',  c:0x23262b, ex:[0, -30, 66],    comp:true, label:'ESP32-S3 Super Mini' },
+  { f:'supermini_usbc', c:0xb8bcc2, ex:[0, -30, 66],    comp:true, label:'USB-C (down)', metal:true },
   { f:'usbc_plug',      c:0xe8e8e4, ex:[0, 0, -34],     comp:true, label:'USB-C cable plug' },
-  { f:'lid',            c:0xb4b8be, ex:[0, 0, -75],     comp:true, label:`MacBook lid (${G.lid} mm)`, o:.45 },
+  { f:'lid',            c:0xb4b8be, ex:[0, 0, -78],     comp:true, label:`MacBook lid (${G.lid} mm)`, o:.45 },
 ];
 
 const loader = new STLLoader();
@@ -145,10 +145,10 @@ const VIEWS = ['assembled', 'exploded', 'section', 'behind'];
 let view = 'assembled', showParts = true, showLabels = true, k = 0;
 
 function camera_for(v) {
-  const t = v === 'exploded' ? M(G.L / 2, -2, -25) : M(G.L / 2, -3, 2);
+  const t = v === 'exploded' ? M(G.L / 2 + 15, -10, -31) : M(G.L / 2, -3, 2);
   if (v === 'section') return [M(G.ux, -3, 0), M(G.ux + 260, -3, 30)];
   if (v === 'behind') return [t, M(G.L / 2 - 120, -220, 90)];
-  if (v === 'exploded') return [t, M(G.L / 2 + 190, 260, 120)];
+  if (v === 'exploded') return [t, M(G.L / 2 + 280, 360, 155)];
   return [t, M(G.L / 2 + 120, 190, 80)];
 }
 function setView(v) {
@@ -174,6 +174,7 @@ document.getElementById('labelsBtn').onclick = e => { showLabels = !showLabels; 
 document.getElementById('spin').onclick = e => { controls.autoRotate = !controls.autoRotate; e.target.classList.toggle('on', controls.autoRotate); };
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== view) setView(h); });
 const h0 = location.hash.slice(1); setView(VIEWS.includes(h0) ? h0 : 'assembled');
+k = view === 'exploded' ? 1 : 0; apply();   // opened via #exploded: start exploded, no animation
 
 const tmp = new THREE.Vector3();
 function placeLabels() {
