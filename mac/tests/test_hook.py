@@ -150,6 +150,39 @@ class HookTest(unittest.TestCase):
         self.run_hook("UserPromptSubmit", self.base("UserPromptSubmit"))
         self.assertEqual(self.load()["state"], "work")
 
+    def test_stop_after_closing_question_sets_ask(self):
+        tr = os.path.join(self._tmp.name, "t.jsonl")
+        with open(tr, "w") as f:
+            f.write(json.dumps({"type": "assistant", "isSidechain": False, "message": {
+                "role": "assistant", "content": [{"type": "text", "text": "Done.\n\nShall I **push** it?"}]}}) + "\n")
+            f.write(json.dumps({"type": "assistant", "isSidechain": True, "message": {
+                "role": "assistant", "content": [{"type": "text", "text": "subagent says no."}]}}) + "\n")
+            f.write(json.dumps({"type": "ai-title", "aiTitle": "X"}) + "\n")
+        self.run_hook("SessionStart", self.base("SessionStart"))
+        self.run_hook("Stop", self.base("Stop", transcript_path=tr))
+        d = self.load()
+        self.assertEqual(d["state"], "ask")
+        self.assertEqual(d["detail"], "Shall I **push** it?")
+        self.run_hook("UserPromptSubmit", self.base("UserPromptSubmit"))
+        self.assertEqual(self.load()["state"], "work")
+
+    def test_stop_payload_message_beats_transcript(self):
+        self.run_hook("SessionStart", self.base("SessionStart"))
+        self.run_hook("Stop", self.base("Stop", last_assistant_message="All tests pass."))
+        self.assertEqual(self.load()["state"], "done")
+        self.run_hook("Stop", self.base("Stop", last_assistant_message="Soll ich pushen?\n"))
+        self.assertEqual(self.load()["state"], "ask")
+
+    def test_closing_question(self):
+        import aw_hook
+        q = aw_hook.closing_question
+        self.assertEqual(q("Fine.\n\n## Next\n- Push it now?"), "Push it now?")
+        self.assertEqual(q('He asked "why?"'), 'He asked "why?')
+        self.assertEqual(q("Why? Because it works."), "")
+        self.assertEqual(q("Is it `done`?**  \n"), "Is it `done`?")
+        self.assertEqual(q(""), "")
+        self.assertEqual(q(None), "")
+
     def test_session_end_deletes_file(self):
         self.run_hook("SessionStart", self.base("SessionStart"))
         self.assertTrue(self.exists())

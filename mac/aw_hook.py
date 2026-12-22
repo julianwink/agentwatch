@@ -56,17 +56,24 @@ def question_text(payload: dict) -> str:
 TITLE_TAIL = 256 * 1024
 
 
-def read_title(transcript_path):
-    """Session title as shown in the terminal tab: last "custom-title" (/rename)
-    wins over last "ai-title". Only the transcript's tail is scanned; None if
-    nothing is found there (caller keeps the previous title)."""
+def _tail(transcript_path):
+    """Last TITLE_TAIL bytes of the transcript as text, None if unreadable."""
     try:
         with open(transcript_path, "rb") as f:
             f.seek(0, os.SEEK_END)
             size = f.tell()
             f.seek(max(0, size - TITLE_TAIL))
-            tail = f.read().decode("utf-8", "replace")
+            return f.read().decode("utf-8", "replace")
     except (OSError, TypeError, ValueError):
+        return None
+
+
+def read_title(transcript_path):
+    """Session title as shown in the terminal tab: last "custom-title" (/rename)
+    wins over last "ai-title". Only the transcript's tail is scanned; None if
+    nothing is found there (caller keeps the previous title)."""
+    tail = _tail(transcript_path)
+    if tail is None:
         return None
     found = {}
     for line in tail.splitlines():
@@ -83,7 +90,47 @@ def read_title(transcript_path):
     return found.get("custom") or found.get("ai")
 
 
-def apply_event(event, payload, current, now, pid, title=None):
+def last_reply(payload):
+    """Text of the reply that ended the turn: from the Stop payload if Claude
+    Code provides it, else the last main-thread assistant text in the
+    transcript's tail. "" if none is found."""
+    msg = payload.get("last_assistant_message")
+    if isinstance(msg, str) and msg.strip():
+        return msg
+    tail = _tail(payload.get("transcript_path"))
+    if tail is None:
+        return ""
+    for line in reversed(tail.splitlines()):
+        if '"assistant"' not in line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("type") != "assistant" or d.get("isSidechain"):
+            continue
+        content = (d.get("message") or {}).get("content")
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            texts = [b.get("text", "") for b in content
+                     if isinstance(b, dict) and b.get("type") == "text"]
+            if texts:
+                return texts[-1]
+    return ""
+
+
+def closing_question(text):
+    """The last line of a reply if it ends with a question mark (trailing
+    Markdown and quotes ignored), else "". A turn that ends this way waits for
+    an answer just like an AskUserQuestion call."""
+    text = str(text or "").rstrip().rstrip("*_`\"')]> \t\n").rstrip()
+    if not text.endswith(("?", "\uff1f")):
+        return ""
+    return " ".join(text.splitlines()[-1].split()).lstrip("#*_->` ")
+
+
+def apply_event(event, payload, current, now, pid, title=None, reply=""):
     """Return the new session dict, or None to delete the file."""
     if event == "SessionEnd":
         return None
@@ -124,7 +171,8 @@ def apply_event(event, payload, current, now, pid, title=None):
             # The generic message ("Claude needs your permission") repeats the label: only the tool.
             detail = cur.get("tool", "")
     elif event == "Stop":
-        new_state, detail = "done", ""
+        question = closing_question(reply)
+        new_state, detail = ("ask", question[:DETAIL_MAX]) if question else ("done", "")
 
     if new_state != cur["state"]:
         cur["since"] = now
@@ -197,7 +245,8 @@ def main():
         if event == "SessionStart" or (current is not None and current.get("pid") is None):
             pid = find_claude_pid(os.getppid())
         title = read_title(payload.get("transcript_path"))
-        new = apply_event(event, payload, current, time.time(), pid, title)
+        reply = last_reply(payload) if event == "Stop" else ""
+        new = apply_event(event, payload, current, time.time(), pid, title, reply)
         if event == "SessionEnd":
             if os.path.exists(path):
                 os.remove(path)

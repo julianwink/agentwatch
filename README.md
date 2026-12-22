@@ -33,7 +33,7 @@ USB carries power and data. Nothing leaves your Mac; no network, no API keys.
 |---|---|---|
 | All working | <img src="docs/img/screen-work.png" alt="All working" width="220"> | Big session count, list of sessions: session title on top, repo + age below. Scrolls slowly (7 px/s) with 5+ sessions |
 | Needs approval | <img src="docs/img/screen-approval.png" alt="Needs approval" width="220"> | Red pulsing bar, `NEEDS APPROVAL`, session title, repo. Stays until you approve |
-| Question | <img src="docs/img/screen-question.png" alt="Question" width="220"> | Orange pulsing bar, `QUESTION` (agent asked you something). Stays until answered |
+| Question | <img src="docs/img/screen-question.png" alt="Question" width="220"> | Orange pulsing bar, `QUESTION`: the agent opened a question dialog, or its reply ended with a question mark. Stays until answered |
 | Done | <img src="docs/img/screen-done.png" alt="Done" width="220"> | Green bar, `DONE` — only for the first 2 min, then a green dot in the list |
 | Several waiting |  | Rotate every 4 s, dots show position. Approval/question always beat done |
 | No session | <img src="docs/img/screen-none.png" alt="No session" width="220"> | `0 — no Claude session` |
